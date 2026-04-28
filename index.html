@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quickplay+ — Game Portal</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #080800;
+      --surface: #100f00;
+      --card: #1a1800;
+      --border: #3a3000;
+      --accent: #f5c518;
+      --accent2: #c8960c;
+      --accent3: #ffd966;
+      --text: #fff8e7;
+      --muted: #8a7a40;
+      --radius: 10px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ───────── NOISE OVERLAY ───────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      background-size: 200px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ───────── AUTH SCREEN ───────── */
+    #auth-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    #auth-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.04);
+    }
+
+    .auth-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 48px 44px;
+      width: 100%;
+      max-width: 420px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .auth-box::before {
+      content: '';
+      position: absolute;
+      top: -60px; left: -60px;
+      width: 200px; height: 200px;
+      background: radial-gradient(circle, rgba(245,197,24,0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .auth-logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 3rem;
+      letter-spacing: 2px;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .auth-logo span { color: var(--accent3); }
+
+    .auth-sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 36px;
+    }
+
+    .auth-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .auth-input {
+      width: 100%;
+      padding: 14px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 20px;
+    }
+
+    .auth-input:focus { border-color: var(--accent); }
+
+    .auth-btn {
+      width: 100%;
+      padding: 15px;
+      background: var(--accent);
+      color: #0a0a0f;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.3rem;
+      letter-spacing: 2px;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .auth-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(245,197,24,0.3);
+    }
+
+    .auth-error {
+      color: var(--accent2);
+      font-size: 0.8rem;
+      margin-top: 12px;
+      min-height: 18px;
+      text-align: center;
+    }
+
+    /* ───────── MAIN PORTAL ───────── */
+    #portal {
+      position: relative;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.5s ease 0.1s;
+    }
+
+    #portal.visible { opacity: 1; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 40px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(10,10,15,0.85);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+    }
+
+    .logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2rem;
+      letter-spacing: 2px;
+      color: var(--accent);
+    }
+
+    .logo span { color: var(--accent3); }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .game-count {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .logout-btn {
+      padding: 8px 18px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    .logout-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+    /* ───────── SEARCH + FILTER BAR ───────── */
+    .controls {
+      padding: 28px 40px 0;
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 1rem;
+    }
+
+    #search {
+      width: 100%;
+      padding: 12px 16px 12px 40px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #search:focus { border-color: var(--accent3); }
+
+    .filter-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 10px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .filter-btn:hover { border-color: var(--accent3); color: var(--accent3); }
+    .filter-btn.active { background: var(--accent); color: #0a0a0f; border-color: var(--accent); }
+
+    /* ───────── STATS BAR ───────── */
+    .stats-bar {
+      padding: 12px 40px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    #result-count { color: var(--accent3); font-weight: 600; }
+
+    /* ───────── GRID ───────── */
+    .section-header {
+      padding: 8px 40px 16px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.4rem;
+      letter-spacing: 2px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-header::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 14px;
+      padding: 0 40px 40px;
+    }
+
+    .game-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 16px;
+      cursor: pointer;
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .game-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .game-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-3px);
+      box-shadow: 0 12px 40px rgba(245,197,24,0.1);
+    }
+
+    .game-card:hover .game-icon { transform: scale(1.15); }
+
+    .game-icon {
+      font-size: 1.6rem;
+      transition: transform 0.2s;
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .game-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .game-tag {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .badge-new {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: var(--accent2);
+      color: white;
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .badge-v3 {
+      background: var(--accent2);
+      color: #080800;
+    }
+
+    .no-results {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 60px 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .no-results span {
+      display: block;
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+    }
+
+    /* ───────── SCROLLBAR ───────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ───────── RESPONSIVE ───────── */
+    @media (max-width: 640px) {
+      header { padding: 18px 20px; }
+      .controls { padding: 20px 20px 0; }
+      .stats-bar { padding: 10px 20px; }
+      .section-header { padding: 8px 20px 12px; }
+      .grid { padding: 0 20px 30px; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ───────── AUTH SCREEN ───────── -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="auth-logo">Quickplay<span>+</span></div>
+    <div class="auth-sub">Enter your password to access the game portal</div>
+
+    <label class="auth-label" for="pw-input">Password</label>
+    <input class="auth-input" id="pw-input" type="password" placeholder="••••••••" autocomplete="current-password" />
+
+    <button class="auth-btn" onclick="checkAuth()">ENTER PORTAL</button>
+    <div class="auth-error" id="auth-error"></div>
+  </div>
+</div>
+
+<!-- ───────── MAIN PORTAL ───────── -->
+<div id="portal">
+  <header>
+    <div class="logo">Quickplay<span>+</span></div>
+    <div class="header-right">
+      <span class="game-count" id="total-count"></span>
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input id="search" type="text" placeholder="Search games…" oninput="filterGames()" />
+    </div>
+    <div class="filter-btns">
+      <button class="filter-btn active" data-filter="all" onclick="setFilter(this, 'all')">All</button>
+      <button class="filter-btn" data-filter="action" onclick="setFilter(this, 'action')">Action</button>
+      <button class="filter-btn" data-filter="fnaf" onclick="setFilter(this, 'fnaf')">FNAF</button>
+      <button class="filter-btn" data-filter="papa" onclick="setFilter(this, 'papa')">Papa's</button>
+      <button class="filter-btn" data-filter="sports" onclick="setFilter(this, 'sports')">Sports</button>
+      <button class="filter-btn" data-filter="v3" onclick="setFilter(this, 'v3')">v3 New</button>
+    </div>
+  </div>
+
+  <div class="stats-bar"><span id="result-count">0</span> games found</div>
+
+  <div class="section-header" id="section-v3" style="display:none">V3 — NEWLY ADDED</div>
+  <div class="grid" id="grid-v3"></div>
+
+  <div class="section-header" id="section-main">GAME LIBRARY</div>
+  <div class="grid" id="grid-main"></div>
+</div>
+
+<script>
+  // ─── CONFIG ───
+  const PASSWORD = "quickplay"; // Change this password as needed
+
+  // ─── GAME DATA ───
+  // Each game: { title, file, folder, tags, icon }
+  const GAMES_V1 = [
+    { title: "Stickman Fight Ragdoll",         file: "StickmanFightRagdoll.html",                 tags: ["action"], icon: "🥊" },
+    { title: "OvO",                            file: "OvO.html",                                  tags: ["action"], icon: "🏃" },
+    { title: "Run 2",                          file: "Run2.html",                                 tags: ["action"], icon: "🏃" },
+    { title: "Five Nights at Freddy's 3",      file: "FiveNightsatFreddy's3.html",                tags: ["fnaf"], icon: "🐻" },
+    { title: "Papa's Hotdoggeria",             file: "Papa'sHotDoggeria.html",                    tags: ["papa"], icon: "🌭" },
+    { title: "Kindergarten 2",                 file: "Kindergarten2.html",                        tags: ["action"], icon: "🏫" },
+    { title: "Office Fight",                   file: "OfficeFight.html",                          tags: ["action"], icon: "💼" },
+    { title: "Brotato",                        file: "Brotato.html",                              tags: ["action"], icon: "🥔" },
+    { title: "Oshi Oshi Punch",                file: "OshiOshiPunch.html",                        tags: ["action"], icon: "👊" },
+    { title: "Ragdoll Archers",                file: "RagdollArchers.html",                       tags: ["action"], icon: "🏹" },
+    { title: "Hobo 4",                         file: "Hobo4.html",                                tags: ["action"], icon: "🧔" },
+    { title: "Five Nights at Freddy's World",  file: "FiveNightsatFreddy's_World.html",           tags: ["fnaf"], icon: "🌍" },
+    { title: "Papa's Wingeria",                file: "Papa'sWingeria.html",                       tags: ["papa"], icon: "🍗" },
+    { title: "Newgrounds Rumble",              file: "NewgroundsRumble.html",                     tags: ["action"], icon: "🎮" },
+    { title: "Five Nights at Freddy's Pizza Simulator", file: "FiveNightsatFreddy's_PizzaSimulator.html", tags: ["fnaf"], icon: "🍕" },
+    { title: "Draw Joust",                     file: "DrawJoust.html",                            tags: ["action"], icon: "✏️" },
+    { title: "Blade Ball",                     file: "BladeBall.html",                            tags: ["action"], icon: "⚔️" },
+    { title: "Kindergarten 3",                 file: "Kindergarten3.html",                        tags: ["action"], icon: "🏫" },
+    { title: "Gunspin",                        file: "Gunspin.html",                              tags: ["action"], icon: "🔫" },
+    { title: "Rooftop Snipers",               file: "RooftopSnipers.html",                       tags: ["action"], icon: "🎯" },
+    { title: "Five Nights at Freddy's 2",      file: "FiveNightsatFreddy's2.html",                tags: ["fnaf"], icon: "🐻" },
+    { title: "Baseball Bros",                  file: "BaseballBros.html",                         tags: ["sports"], icon: "⚾" },
+    { title: "Minecraft Pocket Edition",       file: "MinecraftPocketEdition.html",               tags: ["action"], icon: "⛏️" },
+    { title: "Kindergarten",                   file: "Kindergarten.html",                         tags: ["action"], icon: "🏫" },
+    { title: "Famidash",                       file: "Famidash.html",                             tags: ["action"], icon: "💫" },
+    { title: "Escape Road City 2",             file: "EscapeRoadCity2.html",                      tags: ["action"], icon: "🚗" },
+    { title: "FNAF World Refreshed",           file: "FiveNightsatFreddy's_WorldRefreshed.html",  tags: ["fnaf"], icon: "🌐" },
+    { title: "Papers, Please",                 file: "Papers,Please.html",                        tags: ["action"], icon: "📄" },
+    { title: "Stickman Hook",                  file: "StickmanHook.html",                         tags: ["action"], icon: "🪝" },
+    { title: "Gladihoppers",                   file: "Gladihoppers.html",                         tags: ["action"], icon: "🗡️" },
+    { title: "Temple Run 2",                   file: "TempleRun2.html",                           tags: ["action"], icon: "🏛️" },
+    { title: "FNAF 4 Halloween",               file: "FiveNightsatFreddy's4_Halloween.html",      tags: ["fnaf"], icon: "🎃" },
+    { title: "12 Mini Battles",                file: "12MiniBattles.html",                        tags: ["action"], icon: "⚡" },
+    { title: "Papa's Bakeria",                 file: "Papa'sBakeria.html",                        tags: ["papa"], icon: "🎂" },
+    { title: "Crossy Road",                   file: "CrossyRoad.html",                           tags: ["action"], icon: "🐔" },
+    { title: "Five Nights at Freddy's 4",      file: "FiveNightsatFreddy's4.html",                tags: ["fnaf"], icon: "🐻" },
+    { title: "Brawl Simulator 3D",             file: "BrawlSimulator3D.html",                     tags: ["action"], icon: "🥊" },
+    { title: "Hobo 3",                         file: "Hobo3.html",                                tags: ["action"], icon: "🧔" },
+    { title: "Five Nights at Candy's",         file: "FiveNightsatCandy's.html",                  tags: ["fnaf"], icon: "🍬" },
+    { title: "Papa's Scooperia",               file: "Papa'sScooperia.html",                      tags: ["papa"], icon: "🍦" },
+    { title: "Basket Random",                  file: "BasketRandom.html",                         tags: ["sports"], icon: "🏀" },
+    { title: "Block Blast",                    file: "BlockBlast.html",                           tags: ["action"], icon: "🧱" },
+    { title: "Tetris",                         file: "Tetris.html",                               tags: ["action"], icon: "🟦" },
+    { title: "Soccer Random",                  file: "SoccerRandom.html",                         tags: ["sports"], icon: "⚽" },
+    { title: "Football Bros",                  file: "FootballBros.html",                         tags: ["sports"], icon: "🏈" },
+    { title: "FNAF Ultimate Custom Night",     file: "FiveNightsatFreddy's_UltimateCustomNight.html", tags: ["fnaf"], icon: "🌙" },
+    { title: "FNAF Sister Location",           file: "FiveNightsatFreddy's_SisterLocation.html",  tags: ["fnaf"], icon: "🎪" },
+    { title: "Basket Battle",                  file: "BasketBattle.html",                         tags: ["sports"], icon: "🏀" },
+    { title: "Papa's Cupcakeria",              file: "Papa'sCupcakeria.html",                     tags: ["papa"], icon: "🧁" },
+    { title: "Papa's Cheeseria",               file: "Papa'sCheeseria.html",                      tags: ["papa"], icon: "🧀" },
+    { title: "Tiny Fishing",                   file: "TinyFishing.html",                          tags: ["action"], icon: "🎣" },
+    { title: "Retro Bowl",                     file: "RetroBowl.html",                            tags: ["sports"], icon: "🏈" },
+    { title: "Five Nights at Candy's 2",       file: "FiveNightsatCandy's2.html",                 tags: ["fnaf"], icon: "🍬" },
+    { title: "Geometry Dash Lite Remake",      file: "GeometryDashLite(REMAKE).html",             tags: ["action"], icon: "🔷" },
+    { title: "DON'T YOU LECTURE ME",           file: "DON'TYOULECTUREME.html",                    tags: ["action"], icon: "😤" },
+    { title: "Find the Alien",                 file: "FindtheAlien.html",                         tags: ["action"], icon: "👽" },
+    { title: "Untitled Goose Game",            file: "UntitledGooseGame.html",                    tags: ["action"], icon: "🪿" },
+    { title: "BitLife",                        file: "BitLife.html",                              tags: ["action"], icon: "🎲" },
+    { title: "Friday Night Funkin",            file: "FridayNightFunkin.html",                    tags: ["action"], icon: "🎵" },
+    { title: "Hotline Miami",                  file: "HotlineMiami.html",                         tags: ["action"], icon: "🌴" },
+    { title: "Hobo 1",                         file: "Hobo1.html",                                tags: ["action"], icon: "🧔" },
+    { title: "Stick War Legacy",               file: "StickWar_Legacy.html",                      tags: ["action"], icon: "⚔️" },
+    { title: "OvO 2",                          file: "OvO2.html",                                 tags: ["action"], icon: "🏃" },
+    { title: "Papa's Pizzeria",                file: "Papa'sPizeria.html",                        tags: ["papa"], icon: "🍕" },
+    { title: "Hobo 6",                         file: "Hobo6.html",                                tags: ["action"], icon: "🧔" },
+    { title: "OvO 3 Dimensions",               file: "OvO3Dimensions.html",                       tags: ["action"], icon: "🕹️" },
+    { title: "Endoparasitic",                  file: "Endoparasitic.html",                        tags: ["action"], icon: "🦠" },
+    { title: "Retro Bowl College",             file: "RetroBowlCollege.html",                     tags: ["sports"], icon: "🏈" },
+    { title: "Jetpack Joyride",               file: "JetpackJoyride.html",                       tags: ["action"], icon: "🚀" },
+    { title: "Getaway Shootout",               file: "GetawayShootout.html",                      tags: ["action"], icon: "🏃" },
+    { title: "Five Nights at Freddy's",        file: "FiveNightsatFreddy's.html",                 tags: ["fnaf"], icon: "🐻" },
+    { title: "Ragdoll Hit",                    file: "RagdollHit.html",                           tags: ["action"], icon: "💥" },
+    { title: "Melon Playground",               file: "MelonPlayground.html",                      tags: ["action"], icon: "🍈" },
+    { title: "Five Nights at Epstein's",       file: "FiveNightsatEpstein's.html",                tags: ["fnaf"], icon: "🏢" },
+    { title: "Boxing Random",                  file: "BoxingRandom.html",                         tags: ["sports"], icon: "🥊" },
+    { title: "Happy Wheels",                   file: "HappyWheels.html",                          tags: ["action"], icon: "🚲" },
+    { title: "People Playground",             file: "PeoplePlayground.html",                     tags: ["action"], icon: "🧍" },
+    { title: "Hobo 7",                         file: "Hobo7.html",                                tags: ["action"], icon: "🧔" },
+    { title: "Papa's Freezeria",               file: "Papa'sFreezeria.html",                      tags: ["papa"], icon: "🍧" },
+    { title: "Bowmasters",                     file: "Bowmasters.html",                           tags: ["action"], icon: "🏹" },
+    { title: "Basket Bros",                    file: "BasketBros.html",                           tags: ["sports"], icon: "🏀" },
+    { title: "WorldBox",                       file: "WorldBox.html",                             tags: ["action"], icon: "🌍" },
+  ].map(g => ({ ...g, folder: "QuickPlay+", version: 1 }));
+
+  const GAMES_V3 = [
+    { title: "Volley Random",   file: "volley_random.html",   tags: ["sports"], icon: "🏐" },
+    { title: "People Playground v3", file: "people_playground.html", tags: ["action"], icon: "🧍" },
+    { title: "Soccer Random",   file: "soccer_random.html",   tags: ["sports"], icon: "⚽" },
+    { title: "Earn to Die 2",   file: "earn_to_die_2.html",   tags: ["action"], icon: "🚗" },
+    { title: "Boxing Random",   file: "boxing_random.html",   tags: ["sports"], icon: "🥊" },
+  ].map(g => ({ ...g, folder: "Quickplay v.3", version: 3 }));
+
+  const ALL_GAMES = [...GAMES_V1, ...GAMES_V3];
+
+  let currentFilter = 'all';
+
+  // ─── AUTH ───
+  function checkAuth() {
+    const val = document.getElementById('pw-input').value;
+    const err = document.getElementById('auth-error');
+    if (val === PASSWORD) {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('portal').classList.add('visible');
+      renderGames();
+    } else {
+      err.textContent = 'Incorrect password. Try again.';
+      document.getElementById('pw-input').value = '';
+      document.getElementById('pw-input').focus();
+      setTimeout(() => err.textContent = '', 2500);
+    }
+  }
+
+  document.getElementById('pw-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') checkAuth();
+  });
+
+  function logout() {
+    document.getElementById('portal').classList.remove('visible');
+    document.getElementById('auth-screen').classList.remove('hidden');
+    document.getElementById('pw-input').value = '';
+  }
+
+  // ─── FILTER / SEARCH ───
+  function setFilter(btn, filter) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = filter;
+    filterGames();
+  }
+
+  function filterGames() {
+    const q = document.getElementById('search').value.toLowerCase().trim();
+
+    const matchesFilter = (g) => {
+      if (currentFilter === 'all') return true;
+      if (currentFilter === 'v3') return g.version === 3;
+      return g.tags.includes(currentFilter);
+    };
+
+    const matchesSearch = (g) =>
+      !q || g.title.toLowerCase().includes(q) || g.tags.some(t => t.includes(q));
+
+    const v3 = GAMES_V3.filter(g => matchesFilter(g) && matchesSearch(g));
+    const v1 = GAMES_V1.filter(g => matchesFilter(g) && matchesSearch(g));
+
+    renderGrid('grid-v3', v3, true);
+    renderGrid('grid-main', v1, false);
+
+    document.getElementById('section-v3').style.display = v3.length ? '' : 'none';
+    document.getElementById('section-main').style.display = v1.length ? '' : 'none';
+
+    document.getElementById('result-count').textContent = v1.length + v3.length;
+  }
+
+  function renderGrid(gridId, games, isV3) {
+    const grid = document.getElementById(gridId);
+    if (games.length === 0) {
+      grid.innerHTML = gridId === 'grid-main' && document.getElementById('grid-v3').children.length === 0
+        ? '<div class="no-results"><span>🎮</span>No games match your search.</div>'
+        : '';
+      return;
+    }
+    grid.innerHTML = games.map(g => {
+      const encodedFolder = g.folder.replace(/\+/g, '%2B');
+      const encodedFile = g.file.split('').map(c => {
+        if (/[a-zA-Z0-9\-_.~]/.test(c)) return c;
+        return encodeURIComponent(c);
+      }).join('');
+      const href = encodedFolder + '/' + encodedFile;
+      const badge = isV3
+        ? '<span class="badge-new badge-v3">V3</span>'
+        : '';
+      return `
+        <a class="game-card" href="${href}" target="_blank" rel="noopener">
+          ${badge}
+          <div class="game-icon">${g.icon}</div>
+          <div class="game-title">${g.title}</div>
+          <div class="game-tag">${g.tags[0]}</div>
+        </a>`;
+    }).join('');
+  }
+
+  function renderGames() {
+    document.getElementById('total-count').textContent = ALL_GAMES.length + ' games';
+    filterGames();
+  }
+</script>
+</body>
+</html>
